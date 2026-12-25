@@ -44,11 +44,15 @@ built DLLs from the sibling `SAM_Mollier` repo.
 
 ### Duties are capacity limits
 
-Owner decision, 2026-12-25: the duty of a heating or cooling coil is its **capacity limit** in Tas Systems
-(`SizingType.Value`). The duty comes from the drawn process only, so draw the state that governs each coil. A unit
-drawn for summer gives a heating coil sized for summer reheat, which is too small in winter: in the twin-wheel example
-(9.4 kW) supply air is below its 16 °C setpoint for 1 076 hours a year and falls to 8.1 °C. Tas still reports 0 unmet
-hours for that run, so check supply temperatures. The steam humidifier duty is not a limit.
+Tas Systems receives each heating and cooling coil duty as a **fixed capacity** (`SizingType.Value`).
+Draw the design state that governs each coil. In the balanced twin-wheel example, summer reheat gives a
+9.4 kW heating coil. Check the winter heating requirement before using that capacity for a full year.
+The steam humidifier duty remains unchanged.
+
+In the West3 annual run, room supply air fell below 16 °C for 1 125 hours, including 1 076 hours below
+15.9 °C. The minimum was 8.1 °C. Tas reported zero unmet hours, so check the hourly supply temperature
+directly. Also check sensible plus latent cooling if a strict total limit matters. In a separate test with
+a 15 kW cooling duty, the combined load peaked at 15.016 kW.
 
 ### Duties from intensive states
 
@@ -368,25 +372,26 @@ MollierPoint outdoor = SAM.Core.Mollier.Create.MollierPoint_ByRelativeHumidity(3
 MollierPoint room    = SAM.Core.Mollier.Create.MollierPoint_ByRelativeHumidity(24, 50, pressure);
 
 // Supply chain: heat recovery -> cooling -> reheat -> fan
-HeatRecoveryProcess supplyHR = outdoor.HeatRecoveryProcess(room, 0.75, 0.65); // sensible 0.75, latent 0.65
+HeatRecoveryProcess supplyHR = outdoor.HeatRecoveryProcess_Supply(room, 75, 65); // sensible 75%, latent 65%
 CoolingProcess      cooling  = supplyHR.End.CoolingProcess(13, 0.85);         // off-coil 13 C, efficiency 0.85
 HeatingProcess      reheat   = cooling.End.HeatingProcess(16);               // reheat to 16 C
-FanProcess          fan      = reheat.End.FanProcess(0.8);                   // specific fan temperature rise
+FanProcess          fan      = reheat.End.FanProcess(0.8);                   // specific fan power in W/(l/s)
 
 var supply = new List<IMollierProcess> { supplyHR, cooling, reheat, fan };
 
 // Extract chain: same wheel, exhaust side (shared exchanger, air path 2), then extract fan
-HeatRecoveryProcess extractHR  = room.HeatRecoveryProcess(outdoor, 0.75, 0.65, exhaust: true);
+HeatRecoveryProcess extractHR  = room.HeatRecoveryProcess_Extract(outdoor, 75, 65);
 FanProcess          extractFan = extractHR.End.FanProcess(0.8);
 var extract = new List<IMollierProcess> { extractHR, extractFan };
 
-// Bridge: chains -> connected, simulation-ready SystemEnergyCentre
+// Use balanced flows and a zone name from the building simulation.
 double supplyAirflow = 2.5;  // m3/s
-double extractAirflow = 2.3; // m3/s
+double extractAirflow = 2.5; // m3/s
 SystemEnergyCentre energyCentre = SAM.Analytical.Systems.Mollier.Create.SystemEnergyCentre(
-    supply, extract, supplyAirflow, extractAirflow, "Twin-Wheel AHU");
+    supply, extract, supplyAirflow, extractAirflow, "Twin-Wheel AHU",
+    template: null, spaceName: "West3", diagnostics: out var diagnostics);
 
-// JSON round-trip; hand off to the existing Tas TPD export for annual simulation
+// Inspect diagnostics before sending the saved model to Tas.
 JsonObject jsonObject = energyCentre.ToJsonObject();
 ```
 

@@ -1,7 +1,8 @@
 # Mollier systems that Tas Systems can simulate (Q4) - SAM_Systems
 
 Branch `fix/mollier-tas-export-q4` -> base `sow/2026-Q4` (base `f0838ca`). Record date: 2026-12-25.
-Companion: SAM_Tas, same branch name (reporting in `Convert.ToTPD`). Each works without the other.
+PR [SAM_Systems #40](https://github.com/SAM-BIM/SAM_Systems/pull/40) accompanies
+[SAM_Tas #108](https://github.com/SAM-BIM/SAM_Tas/pull/108) on the same branch name.
 
 ## Status
 
@@ -56,7 +57,7 @@ Licensed Tas runs (local, not repeatable in CI; same code before the commit; twi
 | 2.5 / 2.3 m3/s | one week | Sizing Flow Failed, warned | - | - |
 | No space name | one week | Sizing Flow Failed, warned | - | - |
 
-These runs were made before the coil limits (code `d2fe3d6`). With the limits, both plant routes, full year, Tas answer Done:
+The preceding runs used code `d2fe3d6`, before the coil limits. Both plant routes completed the full year with the limits.
 
 | | No limit | Duties as limits |
 |---|---:|---:|
@@ -66,15 +67,36 @@ These runs were made before the coil limits (code `d2fe3d6`). With the limits, b
 | Hours above the heating duty | 1 090 | 0 |
 | Cooling coil peak (duty 53 094 W) | 30 461 W | 30 461 W |
 | Lowest supply air temperature | 16.0 °C | 8.1 °C |
+| Room supply air below 16 °C | 0 h | 1 125 h |
+| Room supply air below 15.9 °C | 0 h | 1 076 h |
 
-These show that the model simulates and reports energy. They are not a validation against a manually built Tas model.
-Evidence is machine-local (`_p122_fix/results`, `_p122_fix/logs`), not in the repository.
+### Independent repeat, 2026-12-25
+
+At Systems `130a88d` (same code as `bc8d1c0`) with Tas `2d83f800`, both test suites passed again (137 + 305).
+SAM_Tas TM59 passed 1 262 tests. Both annual runs reproduced the table. The comparison covers simulation
+and energy reporting only. There was no manually built reference model.
+
+The corrected bridge guide example uses the supply and extract factories with percentage efficiencies,
+balanced flows and a named zone. The extracted C# example compiled and ran with zero conversion diagnostics.
+Reading its saved JSON confirmed both fixed duties and unit size fractions.
+
+Machine-local prerequisites are licensed Tas, `_p122_fix/w/missingwalls.tsd` and the isolated Stage2fix harness
+in `_p122_fix/harness/verify25`. Run `conv <json> <template> West3 2.5 2.5` with `-` or the shipped
+`Plantroom-Only.json` path, then `exportsim <json> <tpd> <tsd> 0 8759`, `dump <tpd>` and
+`read <tpd> <csv> 1 8760`. Use fresh absolute output paths. Evidence is local under `_p122_fix/results`
+and `_p122_fix/logs` (V25default, V25template, V25cool). Count strict inequalities on the 8 760 hourly
+`Room:SupplyAirTemperature` values. The previous 1 076 h figure used 15.9 °C.
+
+The original cooling duty exceeded peak load. To exercise the limit, repeat the default run with only the
+cooling duty in a copy of the converted JSON changed from 53 093.993 W to 15 000 W. Tas read back a fixed
+15 000 W. Sensible plus latent load exceeded 15 001 W in three hours. At hour 3 232 it reached 15 016.3 W
+(15 000 W sensible and 16.3 W latent), also reported by the cooling group. This is a separate sensitivity test.
 
 ## Unresolved, risks
 
-- **Effect of the limits:** the heating duty comes from the drawn summer state. With it as a limit, supply air is below the
-  16 °C setpoint for 1 076 h a year (0 h before) and falls to 8.1 °C. Tas still reports 0 unmet hours. A winter heating
-  process has to be drawn to size that coil.
+- **Heating:** the summer reheat duty is inadequate in winter despite zero Tas unmet hours. Check the winter design state.
+- **Cooling:** the fixed Tas input does not guarantee a strict ceiling on combined hourly load. The cause of the small
+  excess in the 15 kW test is unresolved.
 - **Owner decision:** no controllers are created.
 - The twin-wheel example's default 2.5 / 2.3 m3/s still cannot be sized by Tas; it is now a warning.
 - Humidifiers are not linked to an electrical group. A supply-only system gets no room.
@@ -84,4 +106,4 @@ Evidence is machine-local (`_p122_fix/results`, `_p122_fix/logs`), not in the re
 
 ## Next step
 
-Owner review, then merge before the SAM_Tas companion.
+Owner review of the coil behaviour and version changes. If approved, merge #40 first, then verify #108 against merged Q4.
