@@ -52,6 +52,7 @@ namespace SAM.Analytical.Systems.Mollier
             SystemEnergyCentre systemEnergyCentre = new SystemEnergyCentre(name);
             systemEnergyCentre.Add(systemPlantRoom);
             AddSystemEnergySources(systemEnergyCentre, systemEnergySources);
+            AddDefaultDesignCondition(systemEnergyCentre);
 
             return systemEnergyCentre;
         }
@@ -97,6 +98,7 @@ namespace SAM.Analytical.Systems.Mollier
             SystemEnergyCentre systemEnergyCentre = new SystemEnergyCentre(energyCentreName);
             systemEnergyCentre.Add(systemPlantRoom);
             AddSystemEnergySources(systemEnergyCentre, systemEnergySources);
+            AddDefaultDesignCondition(systemEnergyCentre);
 
             return systemEnergyCentre;
         }

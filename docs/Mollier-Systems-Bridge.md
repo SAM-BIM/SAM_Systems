@@ -114,21 +114,34 @@ endpoints are invalid.
 
 ### Liquid system auto-injection (`InjectLiquidSystems`)
 
-When no energy-centre template is provided, the bridge auto-generates minimal liquid
-systems so the output is simulation-ready without manual plant definition:
+When no energy-centre template is provided, the bridge generates a default plant so the output can be
+simulated without a manual plant definition:
 
-- **Heating:** if any `SystemHeatingCoil` exists in the plant room, a `LiquidSystem`
-  ("Heating Hot Water") and a `SystemBoiler` ("Boiler") are created.
-- **Cooling:** if any `SystemCoolingCoil` exists, a `LiquidSystem` ("Chilled Water")
-  and a `SystemAirSourceChiller` ("Chiller") are created.
+- **Heating:** if any `SystemHeatingCoil` exists, a `LiquidSystem` ("Heating Hot Water") with the closed circuit
+  `Heating Circuit Group -> Heating Circuit Pump -> Boiler -> Heating Circuit Group`.
+- **Cooling:** if any `SystemCoolingCoil` exists, a `LiquidSystem` ("Chilled Water") with the closed circuit
+  `Cooling Circuit Group -> Cooling Circuit Pump -> Chiller -> Cooling Circuit Group`.
+- **Fans:** if any `SystemFan` exists, an `Electrical Group - Fans`.
 
-Each loop is daisy-chained and **closed**: `boiler.Out → coil.In → coil.Out → … →
-coil.Out → boiler.In` (equivalently for the chiller). Coils expose liquid connectors
-distinct from their air connectors — `SystemHeatingCoil` liquid In/Out are connector
-indexes 3/4, `SystemCoolingCoil` liquid In/Out are 2/3, and the boiler/chiller liquid
-In/Out are both 0/1 — but the injector never assumes fixed positions: it locates each
-component's first *unconnected* liquid connector of the required direction dynamically
-via `SystemPlantRoom.Indexes(component, LiquidSystem, Unconnected, direction)`.
+Coils are **not piped** into the circuits. Each coil and fan carries a `CollectionLink` to its group, by name. This is
+how the shipped templates are built and the only form Tas Systems can hold; without the link Tas conditions the air but
+reports no energy for it. All plant components are drawable (`DisplaySystem...`), because the Tas exporter reads only those.
+
+Set points, design temperature differences and pressure drops mirror the `MVRE.json` circuits (boiler 71 °C / 11 K, chiller
+10 °C / 6 K). Boiler and chiller duties are sized by Tas on one whole-year design condition (`Annual Design Condition`,
+hours 0-8759). Efficiencies are left at the Tas defaults.
+
+#### What the room needs
+
+The generated room carries the design supply airflow as a fixed flow and its damper follows it. Two conditions are the
+caller's to meet, and each is a warning when it is not met, because Tas then answers "Sizing Flow Failed":
+
+- `spaceName` must name a zone of the building simulation (`MOLLIER-016`);
+- supply and extract airflows must be equal, since the model has no other air path (`MOLLIER-017`). They are never
+  adjusted by the bridge.
+
+Every member of the room group has its own `GroupIndex`. Members without one are read by the exporter as copies of a single
+component, which could turn one room into four depending on the random component identifiers.
 
 #### Default energy sources
 
@@ -158,8 +171,11 @@ injector itself.
 
 **Template path:** when a `template` energy centre is supplied, injection is skipped
 **entirely** — the template already owns its plant, liquid loops and energy sources;
-the bridge only merges the air side into it (proven by
-`LiquidLoopTests.TemplatePath_DoesNotInject_DuplicatePlant`).
+the bridge merges the air side into it (proven by
+`LiquidLoopTests.TemplatePath_DoesNotInject_DuplicatePlant`) and links the new coils and fans to the
+template's groups: the one with the standard name, otherwise the only one there is, otherwise a
+`MOLLIER-015` warning. A template with no design conditions (`Plantroom-Only.json`) gets the annual one, and its
+boilers and chillers that name none are sized on it.
 
 `InjectLiquidSystems` is called from every `SystemEnergyCentre` entry point where no
 template is supplied. When injection cannot be performed or a loop is left partially
@@ -188,6 +204,9 @@ emission site in the bridge (`Classes/ConversionDiagnostic.cs`):
 | `MOLLIER-012` | `ChainEmpty` | Error | Chain produced zero system components |
 | `MOLLIER-013` | `HeatRecoveryCountMismatch` | Warning | Supply/extract heat-recovery counts differ; surplus gets its own exchanger |
 | `MOLLIER-014` | `LiquidInjectionFailed` | Error | Liquid injection failed or the loop was left partially wired |
+| `MOLLIER-015` | `CollectionNotLinked` | Warning | Coil or fan has no heating, cooling or fan group to link to; its energy use would not be reported |
+| `MOLLIER-016` | `SpaceNotAssigned` | Warning | No building space name; the room is not tied to a building zone |
+| `MOLLIER-017` | `UnbalancedAirflow` | Warning | Supply and extract airflows of a closed loop differ; Tas cannot size the flows |
 
 `ConversionDiagnostic` carries a reference to the source `IMollierProcess` (or null
 for chain-level diagnostics). Diagnostics accumulate across the conversion pipeline
@@ -231,14 +250,14 @@ SAM_Systems/SAM.Analytical.Systems/
 SAM_Systems/SAM.Analytical.Systems.Mollier/
   Classes/ConversionDiagnostic.cs         # DiagnosticSeverity, ConversionDiagnostic, DiagnosticCodes
 
-SAM_Systems/SAM.Analytical.Systems.Mollier.Tests/            # 123 tests across 17 files
+SAM_Systems/SAM.Analytical.Systems.Mollier.Tests/            # 136 tests across 18 files
   SAM.Analytical.Systems.Mollier.Tests.csproj   # net8.0; xunit 2.9.2; references bridge + Mollier/base DLLs
   Create/SystemComponentTests.cs          # (13) per-process mapping, fan-before-heating, fan efficiency/pressure/design-flow, null/undefined/NaN-airflow
   Create/SystemPlantRoomTests.cs          # (8) single-chain wiring, component count, AirSystem membership, connections present, empty chain, NaN airflow
   Create/SupplyExtractTests.cs            # (7) single shared AirSystem, twin-wheel shared exchanger, room Space, energy-centre creation
   Create/TwinWheelTopologyTests.cs        # (6) one AirSystem, one shared exchanger, both air paths connected, sensible+latent efficiency, exchanger JSON round-trip
   Create/TwoRowLayoutTests.cs             # (6) two-row split, supply left-to-right, extract reversed, shared exchanger drawn once, routed connections, single-row fallback
-  Create/LiquidLoopTests.cs               # (8) boiler+chiller injection, closed loops, coil liquid In/Out wired, energy sources created and linked by name, template path skips injection
+  Create/LiquidLoopTests.cs               # (8) default plant, closed loops, coils and fans linked to groups, all drawable, energy sources created and linked by name, template path skips injection
   Query/DutyTests.cs                      # (7) known enthalpy changes, scales with airflow, NaN inputs
   Query/BypassFactorTests.cs              # (5) ADP, clamp, zero denominator
   Query/SystemComponentTypeTests.cs       # (9) type classification incl. both humidifier subtypes, null/undefined
@@ -249,6 +268,7 @@ SAM_Systems/SAM.Analytical.Systems.Mollier.Tests/            # 123 tests across 
   Diagnostics/ConversionDiagnosticTests.cs # (15) every diagnostic code emitted at its trigger, severities, unique meanings, code format
   Integration/TasExportReadinessTests.cs   # (7) structural validation for Tas TPD export (connectors, no dangling, JSON round-trip)
   Integration/MVRE_ComparisonTests.cs      # (5) type-level/air-side structural comparison against reference MVRE.json (not count-for-count)
+  Integration/TasSimulationReadinessTests.cs # (13) space name, flows, group indexes, design conditions, template linking, boiler JSON round-trip
   Integration/TwinWheelVerifyTests.cs      # (1) TwinWheelExample.Verify() returns true with all-PASS lines
 
 Grasshopper/SAM.Analytical.Grasshopper.Systems/
@@ -466,17 +486,17 @@ and a `SystemFan`. A `Junction Fresh Air` boundary caps the intake.
 - ✅ Humidifier derivation (`Query.HumidifierProperties`) — end-state relative-humidity
   setpoint [%, 0–100] for both spray and steam; effectiveness and water-flow capacity for
   adiabatic (spray); duty (computed unconditionally, no isothermality gate) for steam.
-- ✅ Liquid system auto-injection (`InjectLiquidSystems`) — boiler + chiller liquid
-  loops wired to heating/cooling coils when no template is supplied, plus default
+- ✅ Default plant (`InjectLiquidSystems`) — closed heating and cooling circuits and a fan group,
+  linked to the coils and fans, when no template is supplied, plus default
   `SystemEnergySource`/`ElectricalEnergySource` entries ("Natural Gas", "Grid Supplied
   Electricity") added at the energy-centre level.
 - ✅ Two-row supply/extract auto-layout in `DisplaySystemEnergyCentre` — supply row
   (top, left-to-right), extract row (bottom, right-to-left), shared exchangers on
   supply row with downward-routed second air paths.
 - ✅ Structured diagnostic model (`ConversionDiagnostic` / `DiagnosticCodes`) —
-  MOLLIER‑001…014 codes surfaced through all bridge `Create` methods and Grasshopper
+  MOLLIER‑001…017 codes surfaced through all bridge `Create` methods and Grasshopper
   nodes.
-- ✅ xUnit test project (`SAM.Analytical.Systems.Mollier.Tests`) — 123 tests across 17
+- ✅ xUnit test project (`SAM.Analytical.Systems.Mollier.Tests`) — 136 tests across 18
   files covering component mapping, duty/bypass/fan-pressure/humidifier/heat-recovery
   queries, chain wiring, supply+extract, twin-wheel topology, two-row layout, liquid-loop
   injection, JSON round-trip, diagnostics, Tas export readiness, and MVRE comparison.

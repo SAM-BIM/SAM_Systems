@@ -6,16 +6,18 @@ using System.IO;
 using System.Linq;
 using SAM.Analytical.Systems.Mollier;
 using SAM.Core.Systems;
+using SAM.Geometry.Systems;
 using Xunit;
 using Mollier = SAM.Analytical.Systems.Mollier;
 
 namespace SAM.Analytical.Systems.Mollier.Tests.Create
 {
     /// <summary>
-    /// Proves the liquid-loop injection (Create.InjectLiquidSystems) that TwinWheelExample.Create() triggers
-    /// because its supply chain carries both a cooling coil and a reheat heating coil: a closed Boiler loop for
-    /// the heating coil, a closed Chiller loop for the cooling coil, each on its own named LiquidSystem, plus the
-    /// two default energy sources linked to the stored plant equipment by name. Also proves the template-merge
+    /// Proves the default plant (Create.InjectLiquidSystems) that TwinWheelExample.Create() triggers because its
+    /// supply chain carries both a cooling coil and a reheat heating coil: a closed heating circuit and a closed
+    /// cooling circuit (collection -> pump -> boiler or chiller -> collection), each on its own named LiquidSystem,
+    /// the coils and fans linked to the collections by name, plus the two default energy sources linked to the
+    /// stored plant equipment by name. Also proves the template-merge
     /// path (SystemEnergyCentre(..., template)) skips injection entirely when the caller supplies its own plant.
     /// </summary>
     public class LiquidLoopTests
@@ -43,43 +45,43 @@ namespace SAM.Analytical.Systems.Mollier.Tests.Create
             SystemPlantRoom plantRoom = TwinWheelPlantRoom(out _);
             List<LiquidSystem> liquidSystems = plantRoom.GetSystems().OfType<LiquidSystem>().ToList();
 
-            Assert.Equal(2, liquidSystems.Count);
-            Assert.Contains(liquidSystems, x => x.Name == "Heating Hot Water");
-            Assert.Contains(liquidSystems, x => x.Name == "Chilled Water");
+            Assert.Equal(new[] { "Chilled Water", "Electrical", "Heating Hot Water" }, liquidSystems.Select(x => x.Name).OrderBy(x => x));
         }
 
         [Fact]
-        public void HeatingCoil_Has_ConnectedLiquid_InAndOut()
+        public void Coils_AndFans_AreLinkedToPlantCollections_AndNotPiped()
         {
             SystemPlantRoom plantRoom = TwinWheelPlantRoom(out _);
             SystemType liquidType = new SystemType(typeof(LiquidSystem));
 
-            List<SystemHeatingCoil> coils = plantRoom.GetSystemComponents<SystemHeatingCoil>();
-            Assert.NotEmpty(coils);
-            foreach (SystemHeatingCoil coil in coils)
-            {
-                List<int> inIndexes = plantRoom.Indexes(coil, liquidType, ConnectorStatus.Connected, SAM.Core.Direction.In);
-                List<int> outIndexes = plantRoom.Indexes(coil, liquidType, ConnectorStatus.Connected, SAM.Core.Direction.Out);
-                Assert.Contains(3, inIndexes);
-                Assert.Contains(4, outIndexes);
-            }
+            string heating = Assert.Single(plantRoom.GetSystemComponents<HeatingSystemCollection>()).Name;
+            string cooling = Assert.Single(plantRoom.GetSystemComponents<CoolingSystemCollection>()).Name;
+            string fans = Assert.Single(plantRoom.GetSystemComponents<ElectricalSystemCollection>()).Name;
+
+            SystemHeatingCoil heatingCoil = Assert.Single(plantRoom.GetSystemComponents<SystemHeatingCoil>());
+            Assert.Equal(heating, heatingCoil.GetValue<CollectionLink>(SystemHeatingColiParameter.HeatingCollection)?.Name);
+            Assert.Empty(plantRoom.Indexes(heatingCoil, liquidType, ConnectorStatus.Connected, SAM.Core.Direction.In));
+
+            SystemCoolingCoil coolingCoil = Assert.Single(plantRoom.GetSystemComponents<SystemCoolingCoil>());
+            Assert.Equal(cooling, coolingCoil.GetValue<CollectionLink>(SystemCoolingCoilParameter.CoolingCollection)?.Name);
+            Assert.Empty(plantRoom.Indexes(coolingCoil, liquidType, ConnectorStatus.Connected, SAM.Core.Direction.In));
+
+            List<SystemFan> systemFans = plantRoom.GetSystemComponents<SystemFan>();
+            Assert.Equal(2, systemFans.Count);
+            Assert.All(systemFans, x => Assert.Equal(fans, x.GetValue<CollectionLink>(AirSystemComponentParameter.ElectricalCollection)?.Name));
         }
 
         [Fact]
-        public void CoolingCoil_Has_ConnectedLiquid_InAndOut()
+        public void EveryPlantComponent_IsDrawable_SoTheTasExporterReadsIt()
         {
             SystemPlantRoom plantRoom = TwinWheelPlantRoom(out _);
-            SystemType liquidType = new SystemType(typeof(LiquidSystem));
+            List<ISystemComponent> plant = plantRoom.GetSystems().OfType<LiquidSystem>()
+                .SelectMany(x => plantRoom.GetSystemComponents<ISystemComponent>(x))
+                .Where(x => !(x is ISystemConnection))
+                .ToList();
 
-            List<SystemCoolingCoil> coils = plantRoom.GetSystemComponents<SystemCoolingCoil>();
-            Assert.NotEmpty(coils);
-            foreach (SystemCoolingCoil coil in coils)
-            {
-                List<int> inIndexes = plantRoom.Indexes(coil, liquidType, ConnectorStatus.Connected, SAM.Core.Direction.In);
-                List<int> outIndexes = plantRoom.Indexes(coil, liquidType, ConnectorStatus.Connected, SAM.Core.Direction.Out);
-                Assert.Contains(2, inIndexes);
-                Assert.Contains(3, outIndexes);
-            }
+            Assert.Equal(7, plant.Count);
+            Assert.All(plant, x => Assert.IsAssignableFrom<IDisplaySystemObject>(x));
         }
 
         [Fact]
@@ -88,7 +90,7 @@ namespace SAM.Analytical.Systems.Mollier.Tests.Create
             SystemPlantRoom plantRoom = TwinWheelPlantRoom(out _);
             SystemType liquidType = new SystemType(typeof(LiquidSystem));
 
-            // boiler.Out(1) -> coil.In(3) ... coil.Out(4) -> boiler.In(0): both boiler connectors are used, and
+            // pump.Out(1) -> boiler.In(0), boiler.Out(1) -> collection.In(0): both boiler connectors are used, and
             // neither is left unconnected, proving the loop actually closes rather than dead-ending.
             SystemBoiler boiler = plantRoom.GetSystemComponents<SystemBoiler>().Single();
             Assert.Contains(0, plantRoom.Indexes(boiler, liquidType, ConnectorStatus.Connected, SAM.Core.Direction.In));
@@ -116,11 +118,11 @@ namespace SAM.Analytical.Systems.Mollier.Tests.Create
             List<ISystemComponent> coolingMembers = plantRoom.GetSystemComponents<ISystemComponent>(cooling);
 
             Assert.Contains(heatingMembers, c => c is SystemBoiler);
-            Assert.Contains(heatingMembers, c => c is SystemHeatingCoil);
+            Assert.Contains(heatingMembers, c => c is HeatingSystemCollection);
             Assert.DoesNotContain(heatingMembers, c => c is SystemAirSourceChiller);
 
             Assert.Contains(coolingMembers, c => c is SystemAirSourceChiller);
-            Assert.Contains(coolingMembers, c => c is SystemCoolingCoil);
+            Assert.Contains(coolingMembers, c => c is CoolingSystemCollection);
             Assert.DoesNotContain(coolingMembers, c => c is SystemBoiler);
         }
 

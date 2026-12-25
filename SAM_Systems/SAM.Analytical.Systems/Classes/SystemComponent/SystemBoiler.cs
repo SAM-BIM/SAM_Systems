@@ -1,4 +1,7 @@
 ﻿// SPDX-License-Identifier: LGPL-3.0-or-later
+// Copyright (c) 2020-2026 Michal Dengusiak & Jakub Ziolkowski and contributors
+
+// SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (c) 2020–2026 Michal Dengusiak & Jakub Ziolkowski and contributors
 using System.Text.Json.Nodes;
 using SAM.Core;
@@ -167,17 +170,17 @@ namespace SAM.Analytical.Systems
                 result.Add("Duty", Duty.ToJsonObject());
             }
 
-            if (double.IsNaN(DesignTemperatureDifference))
+            if (!double.IsNaN(DesignTemperatureDifference))
             {
                 result.Add("DesignTemperatureDifference", DesignTemperatureDifference);
             }
 
-            if (double.IsNaN(Capacity))
+            if (!double.IsNaN(Capacity))
             {
                 result.Add("Capacity", Capacity);
             }
 
-            if (double.IsNaN(DesignPressureDrop))
+            if (!double.IsNaN(DesignPressureDrop))
             {
                 result.Add("DesignPressureDrop", DesignPressureDrop);
             }
