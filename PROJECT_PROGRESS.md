@@ -1,5 +1,15 @@
 # Project Progress - SAM_Systems (2026-Q4)
 
+## Q4 Mollier coil limits and Tas export closeout - 2026-12-25
+
+- [#40](https://github.com/SAM-BIM/SAM_Systems/pull/40) merged with owner approval into `sow/2026-Q4` at `51b1121e5b9d58127176153ab535639013598eca`. The merge tree equals approved head `2f85dde4e8f7978f6bfcd84bf2be4fc4389cc156`. Only documentation changed after tested code `bc8d1c0febd06de10321064e0cc5f608936c36b4`.
+- The Mollier converter now builds closed plant circuits, links coils and fans to energy groups, assigns room flows and a named zone, and exports both coil duties as fixed capacities. Boiler JSON retains design data. Four Grasshopper nodes moved to 1.1.0. See [the record](docs/Mollier-TasExport-Q4-PR.md) for files, tests, design assumptions and reproduction steps, and [the bridge guide](docs/Mollier-Systems-Bridge.md) for the balanced example.
+- Local Release suites passed (137 Mollier and 305 Systems). PR build 51793541631 and SPDX 51793541646 passed. [Post-merge build](https://github.com/SAM-BIM/SAM_Systems/actions/runs/51828585204) passed all 305 Systems tests with SAM and SAM_Mollier from Q4.
+- Rebuilt the merged converter with [SAM_Tas #108](https://github.com/SAM-BIM/SAM_Tas/pull/108) at `2d83f800`. All 1,262 TM59 tests passed locally. Both licensed West3 plant routes and the 15 kW cooling test matched all 8,760 pre-merge hourly readings for supply temperature, heating, sensible and latent cooling. Unequal flows and a missing zone each returned false as expected. Local evidence lives in the parent workspace under `_p122_fix/logs` and `_p122_fix/results` (Q40 prefix). Run `node _p122_fix/compare40.cjs` there with the V25 baseline files.
+- Limits remain. Summer reheat sizing left supply below 16 °C for 1,125 hours despite zero Tas unmet hours. In the 15 kW sensitivity test, combined cooling peaked at 15,016.3 W. No independent reference model or Rhino UI test. Controllers remain outside scope.
+- With explicit owner approval, removed only the merged Systems remote `fix/mollier-tas-export-q4` using a lease on the approved head. Verified the ref was gone before rerunning #108. Preserved the local branch and attached worktree.
+- [Tas #108 rerun, attempt 2](https://github.com/SAM-BIM/SAM_Tas/actions/runs/51766530418/job/160232320104) cloned `SAM-BIM/SAM_Systems @ sow/2026-Q4` at 18:26:10 UTC and rebuilt the solution. Q4 pointed to `51b1121` before and after the clone. All 2,241 hosted tests passed. Next step is separate owner approval for #108 at `2d83f80000bd41f64efdab74dd1bef0995aff64f`.
+
 ## Q4 agent instructions rollout closeout - 2026-10-12
 
 - SAM-BIM/SAM_Systems#39 merged as `24cafd9fd75593ee7bf0907c25c29373f646767a` (merge commit pinned to approved head `875edf667ceeb7714a3aff94627c49191a30bf4a`; base `sow/2026-Q4` `c0dc4281d87991e2cfc39d7ab4acabe76207f483`; validated content `45f180a73e3b7c4304cc80f34369fc65f27a0fa2`). Owner-authorized 2026-10-12 after an independent review (`AGENT_ROLLOUT_REVIEW_2026-10-12.md`, local to the owner's workspace, not committed).
