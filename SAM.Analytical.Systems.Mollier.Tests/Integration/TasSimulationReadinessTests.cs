@@ -95,6 +95,21 @@ namespace SAM.Analytical.Systems.Mollier.Tests.Integration
         }
 
         [Fact]
+        public void CoilDuties_AreFixedCapacities_NotUnlimited()
+        {
+            TwinWheelExample.MollierProcesses(out List<IMollierProcess> supply, out _);
+            SystemPlantRoom plantRoom = Convert(2.5, 2.5, null, "Office", out _).GetSystemPlantRooms().Single();
+
+            SizableValue heating = Assert.IsType<SizableValue>(Assert.Single(plantRoom.GetSystemComponents<SystemHeatingCoil>()).Duty);
+            Assert.Equal(SizingType.Value, heating.SizingType);
+            Assert.Equal(supply.OfType<HeatingProcess>().Single(x => !(x is FanProcess)).Duty(2.5), heating.ModifiableValue.Value, 6);
+
+            SizableValue cooling = Assert.IsType<SizableValue>(Assert.Single(plantRoom.GetSystemComponents<SystemCoolingCoil>()).Duty);
+            Assert.Equal(SizingType.Value, cooling.SizingType);
+            Assert.Equal(supply.OfType<CoolingProcess>().Single().Duty(2.5), cooling.ModifiableValue.Value, 6);
+        }
+
+        [Fact]
         public void DefaultPlant_IsSizedOnADesignConditionThatExists()
         {
             SystemEnergyCentre energyCentre = Convert(2.5, 2.5, null, "Office", out _);

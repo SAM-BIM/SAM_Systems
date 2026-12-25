@@ -23,7 +23,7 @@ namespace SAM.Analytical.Grasshopper.Systems
         /// <summary>
         /// The latest version of this component
         /// </summary>
-        public override string LatestComponentVersion => "1.0.1";
+        public override string LatestComponentVersion => "1.1.0";
 
         /// <summary>
         /// Provides an Icon for the component.
@@ -43,8 +43,8 @@ namespace SAM.Analytical.Grasshopper.Systems
                 "HOW IT WORKS\n" +
                 "Each Mollier process in the supplied chain is classified by type and mapped to the matching\n" +
                 "air-handling component:\n" +
-                "  - CoolingProcess        -> SystemCoolingCoil (off-coil Setpoint + BypassFactor + Duty)\n" +
-                "  - HeatingProcess        -> SystemHeatingCoil (off-coil Setpoint + Duty)\n" +
+                "  - CoolingProcess        -> SystemCoolingCoil (off-coil Setpoint + BypassFactor + Duty as capacity limit)\n" +
+                "  - HeatingProcess        -> SystemHeatingCoil (off-coil Setpoint + Duty as capacity limit)\n" +
                 "  - FanProcess            -> SystemFan\n" +
                 "  - HeatRecoveryProcess   -> SystemExchanger (latent-capable when humidity ratio changes)\n" +
                 "  - HumidificationProcess -> SystemHumidifier\n" +

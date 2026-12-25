@@ -42,6 +42,14 @@ built DLLs from the sibling `SAM_Mollier` repo.
 
 `FanProcess` is tested before `HeatingProcess` because it derives from it.
 
+### Duties are capacity limits
+
+Owner decision, 2026-12-25: the duty of a heating or cooling coil is its **capacity limit** in Tas Systems
+(`SizingType.Value`). The duty comes from the drawn process only, so draw the state that governs each coil. A unit
+drawn for summer gives a heating coil sized for summer reheat, which is too small in winter: in the twin-wheel example
+(9.4 kW) supply air is below its 16 °C setpoint for 1 076 hours a year and falls to 8.1 °C. Tas still reports 0 unmet
+hours for that run, so check supply temperatures. The steam humidifier duty is not a limit.
+
 ### Duties from intensive states
 
 Mollier processes are intensive-state only, so duties require a **design airflow**.
@@ -250,7 +258,7 @@ SAM_Systems/SAM.Analytical.Systems/
 SAM_Systems/SAM.Analytical.Systems.Mollier/
   Classes/ConversionDiagnostic.cs         # DiagnosticSeverity, ConversionDiagnostic, DiagnosticCodes
 
-SAM_Systems/SAM.Analytical.Systems.Mollier.Tests/            # 136 tests across 18 files
+SAM_Systems/SAM.Analytical.Systems.Mollier.Tests/            # 137 tests across 18 files
   SAM.Analytical.Systems.Mollier.Tests.csproj   # net8.0; xunit 2.9.2; references bridge + Mollier/base DLLs
   Create/SystemComponentTests.cs          # (13) per-process mapping, fan-before-heating, fan efficiency/pressure/design-flow, null/undefined/NaN-airflow
   Create/SystemPlantRoomTests.cs          # (8) single-chain wiring, component count, AirSystem membership, connections present, empty chain, NaN airflow
@@ -268,7 +276,7 @@ SAM_Systems/SAM.Analytical.Systems.Mollier.Tests/            # 136 tests across 
   Diagnostics/ConversionDiagnosticTests.cs # (15) every diagnostic code emitted at its trigger, severities, unique meanings, code format
   Integration/TasExportReadinessTests.cs   # (7) structural validation for Tas TPD export (connectors, no dangling, JSON round-trip)
   Integration/MVRE_ComparisonTests.cs      # (5) type-level/air-side structural comparison against reference MVRE.json (not count-for-count)
-  Integration/TasSimulationReadinessTests.cs # (13) space name, flows, group indexes, design conditions, template linking, boiler JSON round-trip
+  Integration/TasSimulationReadinessTests.cs # (14) space name, flows, coil limits, group indexes, design conditions, template linking, boiler JSON round-trip
   Integration/TwinWheelVerifyTests.cs      # (1) TwinWheelExample.Verify() returns true with all-PASS lines
 
 Grasshopper/SAM.Analytical.Grasshopper.Systems/
@@ -496,7 +504,7 @@ and a `SystemFan`. A `Junction Fresh Air` boundary caps the intake.
 - ✅ Structured diagnostic model (`ConversionDiagnostic` / `DiagnosticCodes`) —
   MOLLIER‑001…017 codes surfaced through all bridge `Create` methods and Grasshopper
   nodes.
-- ✅ xUnit test project (`SAM.Analytical.Systems.Mollier.Tests`) — 136 tests across 18
+- ✅ xUnit test project (`SAM.Analytical.Systems.Mollier.Tests`) — 137 tests across 18
   files covering component mapping, duty/bypass/fan-pressure/humidifier/heat-recovery
   queries, chain wiring, supply+extract, twin-wheel topology, two-row layout, liquid-loop
   injection, JSON round-trip, diagnostics, Tas export readiness, and MVRE comparison.
