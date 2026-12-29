@@ -43,6 +43,15 @@ namespace SAM.Analytical.Systems.Mollier
         /// </summary>
         public static SystemPlantRoom SystemPlantRoom(IEnumerable<IMollierProcess> supplyMollierProcesses, IEnumerable<IMollierProcess> extractMollierProcesses, double designSupplyAirflow, double designExtractAirflow, string name, out List<ConversionDiagnostic> diagnostics)
         {
+            return SystemPlantRoom(supplyMollierProcesses, extractMollierProcesses, designSupplyAirflow, designExtractAirflow, name, null, out diagnostics);
+        }
+
+        /// <summary>
+        /// Builds a <see cref="SAM.Core.Systems.SystemPlantRoom"/> from a supply and an extract chain of Mollier processes,
+        /// ties its room to the building space named <paramref name="spaceName"/> and collects structured diagnostics.
+        /// </summary>
+        public static SystemPlantRoom SystemPlantRoom(IEnumerable<IMollierProcess> supplyMollierProcesses, IEnumerable<IMollierProcess> extractMollierProcesses, double designSupplyAirflow, double designExtractAirflow, string name, string spaceName, out List<ConversionDiagnostic> diagnostics)
+        {
             diagnostics = new List<ConversionDiagnostic>();
 
             if (supplyMollierProcesses == null && extractMollierProcesses == null)
@@ -85,7 +94,7 @@ namespace SAM.Analytical.Systems.Mollier
             // Junction -> extract intake. The room condition is the start (room-side) point of the extract chain.
             if (supplyLast != null && extractFirst != null)
             {
-                AddRoom(systemPlantRoom, airSystem, supplyLast, extractFirst, FirstStart(extractMollierProcesses), diagnostics);
+                AddRoom(systemPlantRoom, airSystem, supplyLast, extractFirst, FirstStart(extractMollierProcesses), designSupplyAirflow, designExtractAirflow, spaceName, diagnostics);
             }
 
             // Promote the logical plant room to a display (drawable) plant room so the bridge output can be
@@ -166,6 +175,7 @@ namespace SAM.Analytical.Systems.Mollier
             SystemEnergyCentre systemEnergyCentre = new SystemEnergyCentre(string.IsNullOrWhiteSpace(name) ? "Energy Centre" : name);
             systemEnergyCentre.Add(systemPlantRoom);
             AddSystemEnergySources(systemEnergyCentre, systemEnergySources);
+            AddDefaultDesignCondition(systemEnergyCentre);
 
             return systemEnergyCentre;
         }

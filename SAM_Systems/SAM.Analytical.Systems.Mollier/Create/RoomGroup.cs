@@ -22,7 +22,10 @@ namespace SAM.Analytical.Systems.Mollier
         /// all on the single <paramref name="airSystem"/>. The room is created from the Mollier room condition
         /// point. Mirrors the object graph of the reference room/group plant room.
         /// </summary>
-        private static void AddRoom(SystemPlantRoom systemPlantRoom, AirSystem airSystem, ISystemComponent supplyDischarge, ISystemComponent extractIntake, MollierPoint roomPoint, List<ConversionDiagnostic> diagnostics)
+        /// <param name="designSupplyAirflow">Design supply airflow [m3/s]; becomes the room's design flow, which also sizes the damper.</param>
+        /// <param name="designExtractAirflow">Design extract airflow [m3/s]; checked against the supply airflow.</param>
+        /// <param name="spaceName">Name of the building space (Tas zone) the room stands for.</param>
+        private static void AddRoom(SystemPlantRoom systemPlantRoom, AirSystem airSystem, ISystemComponent supplyDischarge, ISystemComponent extractIntake, MollierPoint roomPoint, double designSupplyAirflow, double designExtractAirflow, string spaceName, List<ConversionDiagnostic> diagnostics)
         {
             if (systemPlantRoom == null || airSystem == null || supplyDischarge == null || extractIntake == null)
             {
@@ -40,7 +43,24 @@ namespace SAM.Analytical.Systems.Mollier
 
             SystemAirJunction groupJunctionSupply = new SystemAirJunction("Group Junction");
             SystemDamper systemDamper = new SystemDamper("Damper 1");
-            SystemSpace systemSpace = CreateRoom(roomPoint);
+            // The room carries the design flow; the damper follows it, as in the shipped templates.
+            systemDamper.DesignFlowType = FlowRateType.NearestZoneFlowRate;
+            SystemSpace systemSpace = CreateRoom(roomPoint, designSupplyAirflow);
+
+            if (string.IsNullOrWhiteSpace(spaceName))
+            {
+                diagnostics?.Add(new ConversionDiagnostic(DiagnosticSeverity.Warning, DiagnosticCodes.SpaceNotAssigned, "No building space name supplied; the room is not tied to a building zone and Tas Systems cannot simulate the air system.", null));
+            }
+            else
+            {
+                systemSpace.SetValue(SystemSpaceParameter.SpaceName, spaceName);
+            }
+
+            if (System.Math.Abs(designSupplyAirflow - designExtractAirflow) > 1e-6)
+            {
+                diagnostics?.Add(new ConversionDiagnostic(DiagnosticSeverity.Warning, DiagnosticCodes.UnbalancedAirflow, $"Design supply airflow {designSupplyAirflow} m3/s differs from design extract airflow {designExtractAirflow} m3/s and the model has no other air path; Tas Systems cannot size the flows. Use equal airflows.", null));
+            }
+
             SystemAirJunction groupJunctionExtract = new SystemAirJunction("Group Junction");
 
             // supplyDischarge.Out -> Group Junction.In
@@ -57,10 +77,10 @@ namespace SAM.Analytical.Systems.Mollier
 
         /// <summary>
         /// Builds the room <see cref="SystemSpace"/> from the Mollier room condition point. The dry-bulb temperature
-        /// and relative humidity become the room setpoints; area, volume and flow sizing are left as placeholders
-        /// (the Mollier processes carry no space geometry or design-condition flows).
+        /// and relative humidity become the room setpoints and the design supply airflow its fixed design flow; area and
+        /// volume are left as placeholders (the Mollier processes carry no space geometry).
         /// </summary>
-        private static SystemSpace CreateRoom(MollierPoint roomPoint)
+        private static SystemSpace CreateRoom(MollierPoint roomPoint, double designSupplyAirflow)
         {
             double temperature = roomPoint == null ? double.NaN : roomPoint.DryBulbTemperature;
             double relativeHumidity = roomPoint == null ? double.NaN : roomPoint.RelativeHumidity;
@@ -68,7 +88,10 @@ namespace SAM.Analytical.Systems.Mollier
             ModifiableValue temperatureSetpoint = double.IsNaN(temperature) ? null : new ModifiableValue(temperature);
             ModifiableValue relativeHumiditySetpoint = double.IsNaN(relativeHumidity) ? null : new ModifiableValue(relativeHumidity);
 
-            return new SystemSpace("Room", 0, 0, temperatureSetpoint, relativeHumiditySetpoint, null, false, false, true, null, null, 0);
+            // Tas TPD flow values are litres per second.
+            DesignConditionSizedFlowValue flowRate = double.IsNaN(designSupplyAirflow) ? null : new DesignConditionSizedFlowValue(designSupplyAirflow * 1000, 1, SizingType.Value, 0, 0, SizedFlowMethod.FlowACH, null);
+
+            return new SystemSpace("Room", 0, 0, temperatureSetpoint, relativeHumiditySetpoint, null, false, false, true, flowRate, null, 0);
         }
 
         /// <summary>
@@ -133,6 +156,17 @@ namespace SAM.Analytical.Systems.Mollier
             if (!groupConnected && diagnostics != null)
             {
                 diagnostics.Add(new ConversionDiagnostic(DiagnosticSeverity.Warning, DiagnosticCodes.ConnectionFailed, $"Failed to connect air system '{airSystem.Name}' to display group '{displayAirSystemGroup.Name}'.", null));
+            }
+
+            // Group members sharing an index (or having none) are read by the Tas exporter as copies of one component
+            // and replicated, which can multiply the room; each member of this group is a component of its own.
+            for (int i = 0; i < members.Count; i++)
+            {
+                if (members[i] is SystemComponent systemComponent)
+                {
+                    systemComponent.SetValue(AirSystemComponentParameter.GroupIndex, i);
+                    systemPlantRoom.Add(members[i]);
+                }
             }
 
             List<bool> memberConnections = systemPlantRoom.Connect(displayAirSystemGroup, members);

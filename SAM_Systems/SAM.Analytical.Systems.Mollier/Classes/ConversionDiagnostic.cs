@@ -114,5 +114,23 @@ namespace SAM.Analytical.Systems.Mollier
         /// Severity: Error. Liquid system injection failed, or the liquid loop was left partially wired.
         /// </summary>
         public const string LiquidInjectionFailed = "MOLLIER-014";
+
+        /// <summary>
+        /// Severity: Warning. A coil or fan could not be linked to a heating, cooling or fan electricity group of the
+        /// plant room, so a simulation reports no energy use for it.
+        /// </summary>
+        public const string CollectionNotLinked = "MOLLIER-015";
+
+        /// <summary>
+        /// Severity: Warning. No building space name was supplied, so the room is not tied to a zone of the building
+        /// simulation and Tas Systems cannot simulate the air system.
+        /// </summary>
+        public const string SpaceNotAssigned = "MOLLIER-016";
+
+        /// <summary>
+        /// Severity: Warning. The design supply and extract airflows of a closed supply-room-extract loop differ. The
+        /// model has no other air path, so Tas Systems cannot size the flows.
+        /// </summary>
+        public const string UnbalancedAirflow = "MOLLIER-017";
     }
 }

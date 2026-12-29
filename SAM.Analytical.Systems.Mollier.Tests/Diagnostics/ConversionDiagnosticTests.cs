@@ -162,7 +162,7 @@ namespace SAM.Analytical.Systems.Mollier.Tests.Diagnostics
                 codes.Add(code);
             }
 
-            Assert.Equal(14, codes.Count);
+            Assert.Equal(17, codes.Count);
             Assert.Equal(codes.Count, codes.Distinct().Count());
         }
 

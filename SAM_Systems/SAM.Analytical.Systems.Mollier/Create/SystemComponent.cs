@@ -96,7 +96,7 @@ namespace SAM.Analytical.Systems.Mollier
                 double duty = mollierProcess.Duty(designAirflow);
                 if (!double.IsNaN(duty))
                 {
-                    systemHeatingCoil.Duty = new SizableValue(duty);
+                    systemHeatingCoil.Duty = FixedDuty(duty);
                 }
 
                 return systemHeatingCoil;
@@ -135,7 +135,7 @@ namespace SAM.Analytical.Systems.Mollier
                 double duty = coolingProcess.Duty(designAirflow);
                 if (!double.IsNaN(duty))
                 {
-                    systemCoolingCoil.Duty = new SizableValue(duty);
+                    systemCoolingCoil.Duty = FixedDuty(duty);
                 }
 
                 return systemCoolingCoil;
@@ -208,6 +208,15 @@ namespace SAM.Analytical.Systems.Mollier
 
             diagnostics.Add(new ConversionDiagnostic(DiagnosticSeverity.Warning, DiagnosticCodes.UnsupportedProcess, $"Process type '{mollierProcess.GetType().Name}' is not supported for system component conversion.", mollierProcess));
             return null;
+        }
+
+        /// <summary>
+        /// The coil's design duty as its capacity limit (<see cref="SizingType.Value"/>). A value left at
+        /// <see cref="SizingType.None"/> reaches Tas Systems as "no limit", whatever its number.
+        /// </summary>
+        private static SizableValue FixedDuty(double duty)
+        {
+            return new SizableValue(duty, 1) { SizingType = SizingType.Value };
         }
     }
 }

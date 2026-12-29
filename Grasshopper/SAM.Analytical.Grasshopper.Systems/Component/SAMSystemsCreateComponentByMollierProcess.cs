@@ -22,12 +22,12 @@ namespace SAM.Analytical.Grasshopper.Systems
         /// <summary>
         /// The latest version of this component
         /// </summary>
-        public override string LatestComponentVersion => "1.0.0";
+        public override string LatestComponentVersion => "1.1.0";
 
         /// <summary>
         /// Provides an Icon for the component.
         /// </summary>
-        protected override System.Drawing.Bitmap Icon => Resources.SAM_Small;
+        protected override System.Drawing.Bitmap Icon => Resources.SAM_GH_AhuCreate;
 
         public override GH_Exposure Exposure => GH_Exposure.primary;
 
@@ -42,8 +42,8 @@ namespace SAM.Analytical.Grasshopper.Systems
                 "inspect or post-process individual components before assembling a system.\n" +
                 "\n" +
                 "MAPPING\n" +
-                "  - CoolingProcess        -> SystemCoolingCoil   (off-coil Setpoint, BypassFactor, Duty)\n" +
-                "  - HeatingProcess        -> SystemHeatingCoil   (off-coil Setpoint, Duty)\n" +
+                "  - CoolingProcess        -> SystemCoolingCoil   (off-coil Setpoint, BypassFactor, Duty as capacity limit)\n" +
+                "  - HeatingProcess        -> SystemHeatingCoil   (off-coil Setpoint, Duty as capacity limit)\n" +
                 "  - FanProcess            -> SystemFan\n" +
                 "  - HeatRecoveryProcess   -> SystemExchanger     (latent-capable when humidity ratio changes)\n" +
                 "  - HumidificationProcess -> SystemHumidifier\n" +

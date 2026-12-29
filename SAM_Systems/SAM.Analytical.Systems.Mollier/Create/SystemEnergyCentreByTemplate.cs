@@ -43,7 +43,17 @@ namespace SAM.Analytical.Systems.Mollier
         /// </summary>
         public static SystemEnergyCentre SystemEnergyCentre(IEnumerable<IMollierProcess> supplyMollierProcesses, IEnumerable<IMollierProcess> extractMollierProcesses, double designSupplyAirflow, double designExtractAirflow, string name, SystemEnergyCentre template, out List<ConversionDiagnostic> diagnostics)
         {
-            SystemPlantRoom airSystemPlantRoom = Create.SystemPlantRoom(supplyMollierProcesses, extractMollierProcesses, designSupplyAirflow, designExtractAirflow, "Plant Room", out diagnostics);
+            return SystemEnergyCentre(supplyMollierProcesses, extractMollierProcesses, designSupplyAirflow, designExtractAirflow, name, template, null, out diagnostics);
+        }
+
+        /// <summary>
+        /// As the overload without <paramref name="spaceName"/>, and ties the generated room to a building space so the
+        /// result can be simulated.
+        /// </summary>
+        /// <param name="spaceName">Name of the building space (Tas zone) served by the air system.</param>
+        public static SystemEnergyCentre SystemEnergyCentre(IEnumerable<IMollierProcess> supplyMollierProcesses, IEnumerable<IMollierProcess> extractMollierProcesses, double designSupplyAirflow, double designExtractAirflow, string name, SystemEnergyCentre template, string spaceName, out List<ConversionDiagnostic> diagnostics)
+        {
+            SystemPlantRoom airSystemPlantRoom = Create.SystemPlantRoom(supplyMollierProcesses, extractMollierProcesses, designSupplyAirflow, designExtractAirflow, "Plant Room", spaceName, out diagnostics);
 
             List<SystemEnergySource> systemEnergySources = null;
             if (template == null)
@@ -57,8 +67,9 @@ namespace SAM.Analytical.Systems.Mollier
 
             // Template path: the template already owns its energy sources; systemEnergySources stays null and
             // nothing is added. Template-less path: attach the injector's default gas/electricity sources.
-            SystemEnergyCentre result = MergeAirSystems(template, airSystemPlantRoom, name);
+            SystemEnergyCentre result = MergeAirSystems(template, airSystemPlantRoom, name, diagnostics);
             AddSystemEnergySources(result, systemEnergySources);
+            AddDefaultDesignCondition(result);
             return result;
         }
 
@@ -93,8 +104,9 @@ namespace SAM.Analytical.Systems.Mollier
 
             // Template path: the template already owns its energy sources; systemEnergySources stays null and
             // nothing is added. Template-less path: attach the injector's default gas/electricity sources.
-            SystemEnergyCentre result = MergeAirSystems(template, airSystemPlantRoom, name);
+            SystemEnergyCentre result = MergeAirSystems(template, airSystemPlantRoom, name, diagnostics);
             AddSystemEnergySources(result, systemEnergySources);
+            AddDefaultDesignCondition(result);
             return result;
         }
 
@@ -103,7 +115,7 @@ namespace SAM.Analytical.Systems.Mollier
         /// into the first plant room of a copy of <paramref name="template"/>, leaving the template's existing
         /// plant equipment untouched. The supplied template is not mutated.
         /// </summary>
-        private static SystemEnergyCentre MergeAirSystems(SystemEnergyCentre template, SystemPlantRoom airSystemPlantRoom, string name)
+        private static SystemEnergyCentre MergeAirSystems(SystemEnergyCentre template, SystemPlantRoom airSystemPlantRoom, string name, List<ConversionDiagnostic> diagnostics)
         {
             if (airSystemPlantRoom == null)
             {
@@ -136,6 +148,9 @@ namespace SAM.Analytical.Systems.Mollier
                 result.Add(airSystemPlantRoom);
                 return result;
             }
+
+            // The template owns the plant; the new coils and fans only need to be linked to its groups.
+            LinkCollections(airSystemPlantRoom, targetSystemPlantRoom, diagnostics);
 
             // Place the air side clear of the template's existing plant so the two schematics do not overlap in
             // the viewport (the bridge lays the air side out from the origin, which is where the template plant
