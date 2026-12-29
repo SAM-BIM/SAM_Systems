@@ -1,5 +1,14 @@
 # Project Progress - SAM_Systems (2026-Q4)
 
+## Q4 release merged into master (SAM_Systems#42) - 2026-12-29
+
+- **PR/status:** [SAM_Systems#42](https://github.com/SAM-BIM/SAM_Systems/pull/42) merged into `master` at `8660fd2348540033d86f452647b61419c9d898c9` on 2026-12-29.
+- **Work:** promoted `release/2026-Q4` (`c90e5eea32ac0523d11591eb5c4347b8c613d293`) into `master` with a merge commit. The merge tree equals the release tree.
+- **Decisions:** the release branch is `sow/2026-Q4` without the internal agent and continuity files; other internal-looking documentation is retained, and non-essential documentation housekeeping is deferred to Q1 (owner, 2026-12-29).
+- **Validation:** push-to-`master` runs on the merge commit: [Build (Windows) success](https://github.com/SAM-BIM/SAM_Systems/actions/runs/52546928923).
+- **Remaining gaps:** Not done, as instructed: installer, tags, publication, deployment, quarter freeze, Q1 bootstrap. `sow/2026-Q4` and `release/2026-Q4` are kept.
+- **Follow-up:** none for this merge. Installer, tags and publication remain a separate owner decision.
+
 ## Q4 Mollier coil limits and Tas export closeout - 2026-12-25
 
 - [#40](https://github.com/SAM-BIM/SAM_Systems/pull/40) merged with owner approval into `sow/2026-Q4` at `51b1121e5b9d58127176153ab535639013598eca`. The merge tree equals approved head `2f85dde4e8f7978f6bfcd84bf2be4fc4389cc156`. Only documentation changed after tested code `bc8d1c0febd06de10321064e0cc5f608936c36b4`.
